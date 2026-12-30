@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openLargeCsv, indexCsv, sliceCsv, parseCsv, detectEncoding, detectDelimiter } from '../src/index.js';
+import {
+    openLargeCsv,
+    indexCsv,
+    sliceCsv,
+    parseCsv,
+    detectEncoding,
+    detectDelimiter,
+    recordOffset,
+    readRecordsText,
+    forEachBlock,
+    EXCEL_MAX_ROWS,
+} from '../src/index.js';
 
 const N = 5003;
 const build = (term = '\n', trailing = true, delim = ',') => {
@@ -74,4 +85,64 @@ test('page boundary and encodings', async () => {
     assert.equal(detectDelimiter('a\tb\tc\n1\t2\t3'), '\t');
     const s = await sliceCsv(blob, idx, 0, 3);
     assert.equal(await s.text(), 'h\n0\n1\n');
+});
+
+test('parseCsv handles quotes, escaped quotes, CRLF and a BOM', () => {
+    assert.deepEqual(parseCsv('a,b\n1,2\n'), [['a', 'b'], ['1', '2']]);
+    assert.deepEqual(parseCsv('\uFEFFid,name\r\n1,"Hello, ""world"""\r\n'), [['id', 'name'], ['1', 'Hello, "world"']]);
+    assert.deepEqual(parseCsv('a,b\n"multi\nline",x'), [['a', 'b'], ['multi\nline', 'x']]);
+});
+
+test('empty blob and header-only file', async () => {
+    const empty = await openLargeCsv(new Blob([]));
+    assert.equal(empty.rowCount, 0);
+    assert.deepEqual(empty.header, []);
+
+    const headerOnly = await openLargeCsv(new Blob(['id,name\n']));
+    assert.equal(headerOnly.rowCount, 0);
+    assert.deepEqual(headerOnly.header, ['id', 'name']);
+    assert.deepEqual(await headerOnly.rows(1, 10), []);
+});
+
+test('recordOffset, readRecordsText and forEachBlock', async () => {
+    const blob = build();
+    const idx = await indexCsv(blob);
+    assert.equal(await recordOffset(blob, idx, 0), 0);
+    assert.equal(await recordOffset(blob, idx, idx.records), blob.size);
+
+    const text = await readRecordsText(blob, idx, 1, 3);
+    const rows = parseCsv(text);
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0][0], '1');
+    assert.equal(rows[1][0], '2');
+
+    const seen = [];
+    await forEachBlock(blob, idx, (_block, firstRecord) => {
+        seen.push(firstRecord);
+    }, { pagesPerBlock: 2 });
+    assert.equal(seen[0], 0);
+    assert.ok(seen.length > 1);
+});
+
+test('indexing can be aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(() => indexCsv(build(), { signal: controller.signal }), { name: 'AbortError' });
+});
+
+test('progress callback reports indexing', async () => {
+    const fractions = [];
+    await indexCsv(build(), {
+        chunkSize: 1024,
+        onProgress: (fraction, records) => {
+            fractions.push(fraction);
+            assert.equal(typeof records, 'number');
+        },
+    });
+    assert.ok(fractions.length > 1);
+    assert.equal(fractions.at(-1), 1);
+});
+
+test('EXCEL_MAX_ROWS is the spreadsheet limit', () => {
+    assert.equal(EXCEL_MAX_ROWS, 1048576);
 });
