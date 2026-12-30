@@ -2,25 +2,6 @@
   "name": "large-csv-reader",
   "version": "0.1.0",
   "description": "Open, page through, search, slice and split multi-gigabyte CSV files in the browser or Node without loading them into memory.",
-  "type": "module",
-  "main": "./src/index.js",
-  "types": "./src/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./src/index.d.ts",
-      "default": "./src/index.js"
-    }
-  },
-  "files": [
-    "src"
-  ],
-  "sideEffects": false,
-  "scripts": {
-    "test": "node --test test/"
-  },
-  "engines": {
-    "node": ">=20"
-  },
   "keywords": [
     "csv",
     "large-csv",
@@ -31,16 +12,47 @@
     "excel",
     "browser",
     "file-api",
-    "streaming"
+    "streaming",
+    "random-access"
   ],
-  "homepage": "https://csvcreator.com/en/large-csv-viewer",
+  "homepage": "https://github.com/spnfury/large-csv-reader#readme",
+  "bugs": {
+    "url": "https://github.com/spnfury/large-csv-reader/issues"
+  },
   "license": "MIT",
   "author": "CSV Creator (https://csvcreator.com)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/spnfury/large-csv-reader.git"
   },
-  "bugs": {
-    "url": "https://github.com/spnfury/large-csv-reader/issues"
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test test/index.test.js",
+    "bench": "node bench/bench.js",
+    "example:browser": "node examples/serve.mjs",
+    "prepack": "npm test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

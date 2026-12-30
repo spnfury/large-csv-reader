@@ -14,17 +14,25 @@
 <body>
 <h1>large-csv-reader demo</h1>
 <p>Pick a CSV file of any size. It is read from your disk in pieces and never uploaded.
-  Need a big file? Generate one at <a href="https://csvcreator.com/en/large-sample-csv-files">csvcreator.com/en/large-sample-csv-files</a>.</p>
+  Need a big file? Generate one at <a href="https://csvcreator.com/en/large-sample-csv-files">csvcreator.com/en/large-sample-csv-files</a>.
+  The hosted viewer is at <a href="https://csvcreator.com/en/large-csv-viewer">csvcreator.com/en/large-csv-viewer</a>.</p>
 <input type="file" id="file" accept=".csv,.tsv,.txt">
 <p id="status"></p>
-<p><button id="prev">Previous</button> <button id="next">Next</button> Go to row <input id="goto" size="10"></p>
+<p>
+  <button id="prev">Previous</button>
+  <button id="next">Next</button>
+  Go to row <input id="goto" size="10">
+  Search <input id="query" size="16">
+  <button id="search">Search</button>
+</p>
+<p id="hits"></p>
 <table id="grid"></table>
 <script type="module">
   import { openLargeCsv } from '../src/index.js';
   const $ = (id) => document.getElementById(id);
   const PAGE = 50;
   let csv, start = 1;
-  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   async function show(row) {
     start = Math.min(Math.max(1, row), Math.max(1, csv.rowCount - PAGE + 1));
     const rows = await csv.rows(start, PAGE);
@@ -32,14 +40,28 @@
       + rows.map((r, i) => `<tr><td>${start + i}</td>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
   }
   $('file').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
     const t0 = performance.now();
-    csv = await openLargeCsv(e.target.files[0], { onProgress: (f, n) => { $('status').textContent = `Indexing… ${Math.round(f * 100)}% · ${n.toLocaleString()} rows`; } });
+    csv = await openLargeCsv(file, { onProgress: (f, n) => { $('status').textContent = `Indexing… ${Math.round(f * 100)}% · ${n.toLocaleString()} rows`; } });
     $('status').textContent = `${csv.rowCount.toLocaleString()} rows · delimiter "${csv.delimiter}" · ${csv.encoding} · indexed in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+    $('hits').textContent = '';
     show(1);
   };
   $('prev').onclick = () => csv && show(start - PAGE);
   $('next').onclick = () => csv && show(start + PAGE);
   $('goto').onchange = (e) => csv && show(parseInt(e.target.value, 10) || 1);
+  $('search').onclick = async () => {
+    if (!csv) return;
+    const query = $('query').value.trim();
+    if (!query) return;
+    $('hits').textContent = 'Searching…';
+    const hits = await csv.search(query, { limit: 20 });
+    $('hits').textContent = hits.length
+      ? hits.map((h) => `row ${h.row}: ${h.cells.join(' | ')}`).join(' · ')
+      : 'No matches';
+    if (hits[0]) show(hits[0].row);
+  };
 </script>
 </body>
 </html>

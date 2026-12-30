@@ -1,2 +1,6 @@
 node_modules/
 *.csv
+*.tgz
+coverage/
+.DS_Store
+npm-debug.log*
